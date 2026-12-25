@@ -4,16 +4,21 @@ const { resourceToHtml } = require("../parser");
 
 function parseInlineStatus(html, fundCode) {
   const options = String(html || "").match(/\bvar\s+gtOptions\s*=\s*\{([\s\S]*?)\};/)?.[1];
-  const code = options?.match(/^\s*fundcode:\s*['"](\d{6})['"]\s*,/)?.[1];
+  if (!options) return null;
+  const code = options.match(/fundcode:\s*['"](\d{6})['"]/)?.[1]
+    ?? options.match(/"code"\s*:\s*"(\d{6})"/)?.[1];
   if (!code || code !== fundCode) return null;
   const flagsJson = options.match(/^\s*flags:\s*(\{[^\r\n]*\})\s*,/m)?.[1];
   try {
     const flags = JSON.parse(flagsJson || "null");
-    if (flags?.subscribe_state === false) return { status: "suspended", limitAmount: null };
-    if (flags?.subscribe_state !== true || flags.closed !== false) return null;
+    if (flags?.closed === true || flags?.liquidated === true) return { status: "suspended", limitAmount: null };
+    // subscribe_state 是认购期开关；日常申购看 declare_state（与 limits.buy.accumulation 一致）。
+    if (flags?.declare_state === false) return { status: "suspended", limitAmount: null };
+    if (flags?.declare_state !== true) return null;
     const limitsJson = options.match(/^\s*limits:\s*(\{[^\r\n]*\})\s*,/m)?.[1];
     const amount = JSON.parse(limitsJson || "null")?.buy?.accumulation;
     if (Number.isFinite(amount) && amount > 0) return { status: "limited", limitAmount: amount };
+    if (flags.declare_state === true) return { status: "open", limitAmount: null };
   } catch { return null; }
   return null;
 }

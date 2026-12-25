@@ -793,11 +793,11 @@ test("JPMorgan search failure returns unknown instead of trusting a product labe
 });
 
 test("Guotai checks live subscription status before publishing the daily allowance", async () => {
-  const html = (subscribe, accumulation = 100, code = "160213") => [
+  const html = (declare, accumulation = 100, code = "160213", subscribe = false) => [
     "var gtOptions = {",
-    "fundcode: '" + code + "',",
     'limits: {"buy":{"high":100,"accumulation":' + JSON.stringify(accumulation) + '}},',
-    'flags: {"subscribe_state":' + JSON.stringify(subscribe) + ',"closed":false},',
+    'flags: {"subscribe_state":' + JSON.stringify(subscribe) + ',"declare_state":' + JSON.stringify(declare) + ',"closed":false},',
+    "fundcode: '" + code + "',",
     'fund_status: "created"};'
   ].join("\n");
   const fund = { code: "160213", name: "国泰纳斯达克100", manager: "国泰基金", currency: "CNY", shareClass: "A" };
@@ -805,7 +805,8 @@ test("Guotai checks live subscription status before publishing the daily allowan
   for (const [body, status, amount, grade] of [
     [html(false), "suspended", null, "A"],
     [html(true), "limited", 100, "A"],
-    [html(true, null), "unknown", null, "D"],
+    [html(true, 10, "160213", false), "limited", 10, "A"],
+    [html(true, null), "open", null, "A"],
     [html(null), "unknown", null, "D"],
     [html(true, 100, "160216"), "unknown", null, "D"],
     ["<html>layout changed</html>", "unknown", null, "D"]
