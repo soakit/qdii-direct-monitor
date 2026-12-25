@@ -42,6 +42,8 @@ test("renders a self-contained Chinese HTML report", () => {
   assert.match(html, /<caption class="sr-only">/);
   assert.match(html, /<th scope="col" aria-sort="none">/);
   assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /classList\.toggle\("active", active\)/);
+  assert.match(html, /filter-button\[aria-pressed="true"\]/);
   assert.match(html, /role="status" aria-live="polite"/);
   assert.match(html, /id="clear-filters"/);
   assert.match(html, /thead th\{position:sticky;top:0;/);
