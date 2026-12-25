@@ -49,6 +49,15 @@ test("collector emits a B-grade report-period snapshot", async () => {
   assert.match(result.source.url, /^https:\/\/danjuanfunds\.com\//);
 });
 
+test("treats FOF-style disclosures without stock rows as non-equity instead of malformed", () => {
+  const parsed = parseHoldingsPayload({
+    result_code: 0,
+    data: { source: "2026-09-30", other_percent: 93.97, stock_list: [], chart_list: [{ type: "other", percent: 93.97 }] }
+  });
+  assert.equal(parsed.nonEquityDisclosure, true);
+  assert.deepEqual(parsed.items, []);
+});
+
 test("accepts holdings payloads without result_code and uses source_mark", () => {
   const parsed = parseHoldingsPayload({ data: { source_mark: "2026-09-30", stock_list: [{ name: "英伟达", code: "NVDA", percent: 7, xq_symbol: "NVDA" }] } });
   assert.equal(parsed.asOf, "2026-09-30");

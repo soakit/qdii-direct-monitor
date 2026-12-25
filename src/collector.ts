@@ -109,6 +109,10 @@ function auditStalePinnedNotices(funds: Fund[], rows: Observation[], observedAt:
   }
 }
 
+function portfolioPlanKey(plan: Pick<PortfolioPlan, "portfolioCode" | "sourceCode" | "exposure">): string {
+  return `${plan.portfolioCode}|${plan.sourceCode}|${plan.exposure}`;
+}
+
 function noticePageUrls(funds: Fund[]): Record<string, string> {
   const pages: Record<string, string> = {};
   for (const fund of funds) {
@@ -249,10 +253,10 @@ async function run(config: MonitorConfig, options: { observedAt?: string; fetchR
     return [plan ? `${plan.portfolioCode}|${plan.sourceCode}|${plan.exposure}` : `missing|${fund.code}`, plan];
   })).values()].filter((plan): plan is PortfolioPlan => plan !== null);
   const portfolioResults = await mapLimit(plans, config.fetch?.holdingsConcurrency || 3, (plan) => collectHoldings(plan, context));
-  const portfolioByCode = new Map(portfolioResults.map((item) => [item.portfolioCode, item]));
+  const portfolioByKey = new Map(portfolioResults.map((item) => [portfolioPlanKey(item), item]));
   const fetchedHoldings: HoldingObservation[] = enabledFunds.map((fund) => {
     const mapping = mappings[fund.code];
-    const item = mapping && portfolioByCode.get(mapping.portfolioCode);
+    const item = mapping && portfolioByKey.get(portfolioPlanKey(mapping));
     if (item) return { ...item, fundCode: fund.code };
     warnings.push(`${fund.code} holdings: portfolio source is not configured`);
     return { fundCode: fund.code, portfolioCode: fund.code, sourceCode: null, exposure: "unknown", asOf: null, items: [], observedAt,

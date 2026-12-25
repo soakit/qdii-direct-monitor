@@ -13,6 +13,12 @@ function parseHoldingsPayload(value) {
   const data = payload?.data && (code === 0 || code === "0" || code == null) ? payload.data : null;
   const asOf = [data?.source, data?.source_mark].find((item) => /^\d{4}-\d{2}-\d{2}$/.test(String(item || "")));
   if (!data || !asOf || !Array.isArray(data.stock_list)) return null;
+  if (!data.stock_list.length) {
+    const otherHeavy = Number(data.other_percent) > 50 ||
+      (Array.isArray(data.chart_list) && data.chart_list.some((slice) => slice?.type === "other" && Number(slice.percent) > 50));
+    if (otherHeavy) return { asOf, items: [], nonEquityDisclosure: true };
+    return null;
+  }
   const items = data.stock_list.slice(0, 10).map((item, index) => ({
     rank: index + 1,
     code: String(item.code || "").trim(),
@@ -35,6 +41,18 @@ async function collectHoldings(plan, context) {
     });
     const parsed = parseHoldingsPayload(new TextDecoder("utf-8").decode(resource.bytes));
     if (!parsed) throw new Error("holdings payload was not safely parsed");
+    if (parsed.nonEquityDisclosure) {
+      return {
+        portfolioCode: plan.portfolioCode,
+        sourceCode: plan.sourceCode,
+        exposure: plan.exposure,
+        asOf: parsed.asOf,
+        items: [],
+        observedAt: context.observedAt,
+        source: { url: resource.finalUrl, kind: "public-portfolio-page", adapter: "danjuan" },
+        reliability: { grade: "C", reason: "public portfolio page has no stock-level breakdown for this fund type" }
+      };
+    }
     return {
       portfolioCode: plan.portfolioCode,
       sourceCode: plan.sourceCode,

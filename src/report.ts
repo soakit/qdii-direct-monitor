@@ -645,8 +645,14 @@ function deploymentLinks(payload) {
 }
 
 function holdingsSectionHtml(holding) {
-  if (!holding || holding.reliability?.grade === "D" || !holding.items?.length) {
+  if (!holding || holding.reliability?.grade === "D") {
     return `<section class="card"><h2>十大持仓股</h2><p>最新持仓暂待核验。</p></section>`;
+  }
+  if (!holding.items?.length) {
+    const detail = holding.reliability?.grade === "C"
+      ? `公开持仓页在报告期 ${escapeHtml(holding.asOf || "未知")} 未披露股票级十大持仓（多为 FOF/基金投资占比高）。 ${safeSourceLink(holding.source, "查看来源")}`
+      : "最新持仓暂待核验。";
+    return `<section class="card"><h2>十大持仓股</h2><p class="muted">${detail}</p></section>`;
   }
   const grade = holding.reliability?.grade || "D";
   const scope = holding.exposure === "look-through" ? `目标 ETF ${holding.sourceCode} 穿透持仓` : "本基金直接披露持仓";

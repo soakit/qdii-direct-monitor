@@ -151,6 +151,42 @@ test("first-seen D-grade fee and holdings records remain explicit unknowns", () 
   assert.equal(after.holdings[0], failedHolding);
 });
 
+test("holdings keep separate snapshots per portfolio source code", async () => {
+  const holdingsJson = (stockCode) => JSON.stringify({
+    result_code: 0,
+    data: { source: "2026-06-30", stock_list: [{ name: stockCode, code: stockCode, percent: 10, xq_symbol: stockCode }] }
+  });
+  const fetchResource = async (url) => {
+    const text = String(url);
+    if (text.includes("fund_code=811111")) {
+      return { bytes: Buffer.from(holdingsJson("AAA")), contentType: "application/json", finalUrl: url };
+    }
+    if (text.includes("fund_code=822222")) {
+      return { bytes: Buffer.from(holdingsJson("BBB")), contentType: "application/json", finalUrl: url };
+    }
+    return { bytes: Buffer.from("811111 单日单账户限额直销100元 限额申购"), contentType: "text/html", finalUrl: url };
+  };
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "qdii-holdings-"));
+  const config = {
+    notifications: {},
+    fetch: { holdingsConcurrency: 2 },
+    portfolioMappings: {
+      "811111": { portfolioCode: "示例组合", sourceCode: "811111", exposure: "direct" },
+      "822222": { portfolioCode: "示例组合", sourceCode: "822222", exposure: "direct" }
+    },
+    funds: [
+      { code: "811111", name: "基金A", manager: "x", adapter: "huaan", currency: "CNY", officialSources: [{ url: "https://x", kind: "product" }], agency: { eastmoney: false } },
+      { code: "822222", name: "基金B", manager: "x", adapter: "huaan", currency: "CNY", officialSources: [{ url: "https://x", kind: "product" }], agency: { eastmoney: false } }
+    ]
+  };
+  const result = await run(config, { observedAt: "2026-09-06T00:00:00Z", fetchResource, save: false, baseDir });
+  const byFund = Object.fromEntries(result.holdings.map((item) => [item.fundCode, item]));
+  assert.equal(byFund["811111"].items[0].code, "AAA");
+  assert.equal(byFund["822222"].items[0].code, "BBB");
+  assert.equal(result.warnings.filter((warning) => warning.includes("holdings")).length, 0);
+  fs.rmSync(baseDir, { recursive: true, force: true });
+});
+
 test("collector runs with injected sources and no persistence", async () => {
   const config = { notifications: {}, portfolioMappings: { "040046": { portfolioCode: "华安纳指ETF", sourceCode: "159632", exposure: "look-through" } }, funds: [{ code: "040046", name: "华安纳指", manager: "华安基金", adapter: "huaan", currency: "CNY", officialSources: [{ url: "https://www.huaan.com.cn/x", kind: "product" }], agency: { eastmoney: false } }] };
   const fetchResource = async (url) => ({ bytes: Buffer.from(url.includes("jjfl_") ? "管理费率 0.60% 托管费率 0.20% 销售服务费率 0.00%" : /danjuan(app|funds)\.com/.test(url) ? JSON.stringify({ result_code: 0, data: { source: "2026-06-30", stock_list: [{ name: "英伟达", code: "NVDA", percent: 7 }] } }) : "040046 单日单账户限额直销100元 限额申购"), contentType: /danjuan(app|funds)\.com/.test(url) ? "application/json" : "text/html", finalUrl: url });

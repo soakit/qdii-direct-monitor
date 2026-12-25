@@ -70,7 +70,7 @@
     "019172": { "portfolioCode": "摩根纳指100", "sourceCode": "019172", "exposure": "direct" },
     "019173": { "portfolioCode": "摩根纳指100", "sourceCode": "019172", "exposure": "direct" },
     "019174": { "portfolioCode": "摩根纳指100", "sourceCode": "019174", "exposure": "direct" },
-    "019175": { "portfolioCode": "摩根纳指100", "sourceCode": "019175", "exposure": "direct" },
+    "019175": { "portfolioCode": "摩根纳指100", "sourceCode": "019172", "exposure": "direct" },
     "019441": { "portfolioCode": "万家纳指100", "sourceCode": "019441", "exposure": "direct" },
     "019442": { "portfolioCode": "万家纳指100", "sourceCode": "019441", "exposure": "direct" },
     "018043": { "portfolioCode": "天弘纳指100", "sourceCode": "018043", "exposure": "direct" },
