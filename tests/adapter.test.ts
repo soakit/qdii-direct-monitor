@@ -668,13 +668,21 @@ test("Dacheng discovers the latest official subscription notice list", () => {
 
 test("Tianhong maps fundStatus 4 without pause marquee to limited", () => {
   const parsed = tianhong.parseFundStatus({
-    payload: { fundInfo: { fundCode: "022523", fundStatus: "4" }, marquees: [] }
+    payload: { fundInfo: { fundCode: "022523", fundStatus: "4", fundValidFlag: "1" }, marquees: [] }
   }, { code: "022523", currency: "CNY" });
   assert.equal(parsed.status, "limited");
   assert.equal(parsed.amount, null);
 });
 
-test("Tianhong 022523 supplements limit amount from pinned notice PDF", async () => {
+test("Tianhong treats fundValidFlag 0 as direct suspension even when fundStatus is 4", () => {
+  const parsed = tianhong.parseFundStatus({
+    payload: { fundInfo: { fundCode: "022523", fundStatus: "4", fundValidFlag: "0" }, marquees: [] }
+  }, { code: "022523", currency: "CNY" });
+  assert.equal(parsed.status, "suspended");
+  assert.equal(parsed.amount, null);
+});
+
+test("Tianhong 022523 direct is suspended when official API marks fundValidFlag 0", async () => {
   const api = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/tianhong-022523-fundinfo.json"), "utf8"));
   const noticeText = "天弘标普500发起式证券投资基金恢复申购公告 恢复申购日 2026年9月2日 下属分级基金的交易代码 007721 007722 022523 该分级基金是否恢复申购业务 是 是 是 自2026年9月2日起恢复办理本基金的申购并于同日起限制大额申购业务即暂停本基金单个基金份额单笔金额100元以上不含100元的申购申请且单个基金账户单日累计申购单个基金份额的金额不得超过100元不含100元";
   const context = {
@@ -689,10 +697,11 @@ test("Tianhong 022523 supplements limit amount from pinned notice PDF", async ()
     statusNoticeUrl: "http://cdn-thweb.tianhongjijin.com.cn/fundnotice/dfca051dd3c690d265ddd3380bc5be5b",
     officialSources: [{ url: "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/022523", kind: "current-status" }]
   }, context);
-  assert.equal(rows[0].status, "limited");
-  assert.equal(rows[0].limitAmount, 100);
-  assert.equal(rows[0].reliability.grade, "B");
-  assert.equal(rows[0].source.kind, "notice");
+  assert.equal(rows[0].status, "suspended");
+  assert.equal(rows[0].limitAmount, null);
+  assert.equal(rows[0].reliability.grade, "A");
+  assert.equal(rows[0].salesUrl, "https://www.thfund.com.cn/fundinfo/022523");
+  assert.equal(rows[0].source.kind, "current-status");
 });
 
 test("Tianhong reads suspension from the current official fund status API", () => {
@@ -732,7 +741,8 @@ test("JPMorgan prefers the fund-page batch notice when site search is stale", as
   const searchHtml = '<div><a href="https://www.cifm.com/fund/017641/announce/202607/P020260724555676027312.pdf"><p class="title">摩根标普500指数型发起式证券投资基金(QDII)调整大额申购业务限制金额的公告</p></a><p class="category">类别: 基金公告：2026-07-24</p></div>';
   const fundPageHtml = '<a href="../../aboutus/xxpl/202612/P020261217515747058414.pdf"><span>摩根基金管理（中国）有限公司关于旗下部分基金调整申购、定期定额投资及转换转入业务限制规则的公告</span></a>';
   const batchPdf = fs.readFileSync(path.join(__dirname, "fixtures/jpmorgan-20261218-batch-rules.pdf"));
-  const context = { observedAt: "2026-12-25T00:00:00Z", warnings: [], timeoutMs: 10,
+  const health = { candidatesDiscovered: 0, newNotices: 0, parsedNotices: 0, rejectedNotices: 0, conflicts: 0, cacheFallbacks: 0, staleTimelines: 0, timelines: [] };
+  const context = { observedAt: "2026-12-25T00:00:00Z", warnings: [], timeoutMs: 10, noticeHealth: health,
     fetchResource: async (url) => {
       if (url.includes("/web/search")) return { bytes: Buffer.from(searchHtml), contentType: "text/html", finalUrl: url };
       if (url.includes("/fund/017641")) return { bytes: Buffer.from(fundPageHtml), contentType: "text/html", finalUrl: "https://www.cifm.com/fund/017641/" };
@@ -747,6 +757,9 @@ test("JPMorgan prefers the fund-page batch notice when site search is stale", as
   assert.match(direct.source.url, /P020261217515747058414/);
   assert.equal(direct.status, "suspended");
   assert.equal(rows.find((row) => row.channel.kind === "agency").limitAmount, 1);
+  assert.equal(health.timelines[0].status, "current");
+  assert.equal(health.timelines[0].latestRelevantNotice, "2026-12-18");
+  assert.equal(health.staleTimelines, 0);
 });
 
 test("JPMorgan reads the latest all-channel notice for both RMB shares", async () => {

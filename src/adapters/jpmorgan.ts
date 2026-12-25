@@ -142,7 +142,10 @@ adapter.collect = async function collect(fund, context) {
       kind: "notice", channel: { kind: "direct", access: "all" }, pageUrl: fundPageUrl
     }, context.observedAt);
     const parsed = rows.find((row) => row.status !== "unknown");
-    recordTimelineHealth(context, this.id, fund.code, notice.publishedAt, parsed?.effectiveDate || null);
+    const parsedEventDate = parsed?.effectiveDate || null;
+    // 基金产品页 PDF 路径月份常被写成月末占位日（如 2026-12-28），不得高于正文生效日，否则会误报「未安全解析」。
+    const latestRelevantNotice = parsedEventDate || notice.publishedAt;
+    recordTimelineHealth(context, this.id, fund.code, latestRelevantNotice, parsedEventDate, true, !parsed);
     return rows;
   } catch (error) {
     context.warnings.push(`${fund.code} jpmorgan notices: ${error.message}`);

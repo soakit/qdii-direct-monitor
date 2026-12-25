@@ -17,6 +17,8 @@ function parseFundStatus(payload, fund) {
     if (Number.isFinite(amount) && amount > 0) return { status: "limited", amount, effectiveDate };
   }
   const fundStatus = String(info.fundStatus ?? "");
+  // fundValidFlag=0：官网/App 当前渠道不可申购（与 fundStatus=4 限大额并存时，以不可买为准，勿用公告额度覆盖）。
+  if (String(info.fundValidFlag ?? "") === "0") return { status: "suspended", amount: null, effectiveDate };
   if (fundStatus === "5" || (/暂停/.test(notices) && !/恢复申购/.test(notices))) return { status: "suspended", amount: null, effectiveDate };
   if (/限购|限额|限制申购/.test(notices)) return { status: "unknown", amount: null, effectiveDate };
   // 天弘 App 状态码 4：常见为限大额/可申购，但不一定在跑马灯里给出具体金额（D 类份额常见）。
@@ -64,7 +66,7 @@ const adapter = createAdapter({
   manager: "天弘基金",
   allowedHosts: ["tianhongjijin.com.cn", "thfund.com.cn"],
   defaultSource: (fund) => `${API_ROOT}/${fund.code}`,
-  detailSource: (fund) => `https://www.thfund.com.cn/fund/${fund.code}`
+  detailSource: (fund) => `https://www.thfund.com.cn/fundinfo/${fund.code}`
 });
 
 adapter.collect = async function collect(fund, context) {
