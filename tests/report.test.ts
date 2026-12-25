@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { amountLabel, analyticsSnippet, feeBand, feeLabel, formatPremium, rankPurchasableFunds, reliabilityReasonLabel, renderFundHtml, renderHtml, renderOnsiteFundHtml, onsiteSectionHtml } = require("../src/report");
+const { amountLabel, analyticsSnippet, bestUsableChannel, feeBand, feeLabel, formatPremium, rankPurchasableFunds, reliabilityReasonLabel, renderFundHtml, renderHtml, renderOnsiteFundHtml, onsiteSectionHtml } = require("../src/report");
 
 function payload(overrides = {}) {
   return { observedAt: "2026-08-29T04:47:59.125Z", gitCommit: "0123456789abcdef0123456789abcdef01234567", warnings: [], changes: [], fees: [{
@@ -173,6 +173,28 @@ test("classifies fee color bands at the requested boundaries", () => {
 
 test("localizes known reliability explanations", () => {
   assert.equal(reliabilityReasonLabel("current public agency sales page; logged-in order submission was not tested"), "当前代销公开页面，未验证登录后下单");
+});
+
+test("best usable agency channel prefers a manual limit over a higher-grade suspended crawl", () => {
+  const base = payload().rows[0];
+  const rows = [
+    { ...base, fundCode: "022523", status: "suspended", limitAmount: null, channel: { kind: "agency", access: "eastmoney", name: "天天基金" },
+      source: { url: "https://fund.eastmoney.com/022523.html", kind: "public-sales-page", adapter: "eastmoney" }, reliability: { grade: "B", reason: "agency page" } },
+    { ...base, fundCode: "022523", status: "limited", limitAmount: 100, channel: { kind: "agency", access: "broker", name: "京东金融" },
+      source: { url: "https://danjuanfunds.com/funding/022523", kind: "manual-verification", adapter: "manual" }, reliability: { grade: "C", reason: "manually verified" } }
+  ];
+  const agency = bestUsableChannel(rows, "agency");
+  assert.equal(agency.limitAmount, 100);
+  assert.equal(agency.channel.name, "京东金融");
+  const html = renderHtml(payload({ rows: [
+    { ...base, fundCode: "022523", fundName: "天弘标普500发起（QDII-FOF）D", manager: "天弘基金", index: "sp500", shareClass: "D",
+      status: "suspended", limitAmount: null, channel: { kind: "direct", access: "all" }, salesUrl: "https://www.thfund.com.cn/fundinfo/022523",
+      reliability: { grade: "A", reason: "official status" } },
+    ...rows
+  ] }));
+  assert.match(html, /class="fund-row"[^>]*data-search="[^"]*022523[^"]*"[^>]*data-purchasable="1"/);
+  assert.match(html, /京东金融/);
+  assert.match(html, /100<small>元<\/small>/);
 });
 
 test("purchase ranking chooses each fund's highest usable channel", () => {

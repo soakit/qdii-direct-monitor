@@ -38,12 +38,20 @@ function pointOf(row: any) {
   };
 }
 
-// One fund can expose several entries of the same channel kind (web + app). A timeline needs
-// a single line per kind, so pick the strongest: trusted grade first, then the more usable
-// status, then the larger amount.
+// One fund can expose several entries of the same channel kind (web + app, or eastmoney + manual).
+// A timeline needs a single line per kind: prefer an actually open/limited point over a higher-
+// grade suspended crawl, then grade, status, and amount.
+function isPurchasablePoint(point: { status?: string } | null) {
+  return point && ["open", "limited"].includes(String(point.status));
+}
+
 function betterPoint(next: any, prior: any) {
   if (!prior) return next;
   if (!next) return prior;
+  const nextBuy = isPurchasablePoint(next);
+  const priorBuy = isPurchasablePoint(prior);
+  if (nextBuy && !priorBuy) return next;
+  if (priorBuy && !nextBuy) return prior;
   const gradeGap = (GRADE_RANK[next.grade] || 0) - (GRADE_RANK[prior.grade] || 0);
   if (gradeGap !== 0) return gradeGap > 0 ? next : prior;
   const statusGap = (STATUS_RANK[next.status] || 0) - (STATUS_RANK[prior.status] || 0);

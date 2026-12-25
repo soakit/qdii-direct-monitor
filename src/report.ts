@@ -512,8 +512,16 @@ function safeSourceLink(source, label = "证据", showUrl = false, withLink = tr
   return `<span class="evidence"><span class="evidence-head">${link}</span>${urlLink}</span>`;
 }
 
+function agencyDetailCandidates(rows) {
+  return (rows || []).filter((row) => row.channel?.kind === "agency" && row.source?.url &&
+    (row.source.kind === "public-sales-page" || row.source.kind === "manual-verification"));
+}
+
 function salesDetailRow(rows, kind) {
-  return bestChannel((rows || []).filter((row) => row.channel?.kind === kind && (kind === "direct" ? row.salesUrl : row.source?.kind === "public-sales-page")), kind);
+  if (kind === "direct") {
+    return bestUsableChannel((rows || []).filter((row) => row.channel?.kind === "direct" && row.salesUrl), "direct");
+  }
+  return bestUsableChannel(agencyDetailCandidates(rows), "agency");
 }
 
 function salesDetailUrl(row) {
@@ -535,14 +543,27 @@ function salesDetailLink(row, className = "sales-link") {
   } catch { return ""; }
 }
 
+function isPurchasableRow(row) {
+  return row && ["open", "limited"].includes(row.status) && row.reliability?.grade !== "D";
+}
+
 function bestChannel(rows, kind) {
   const grade = { A: 4, B: 3, C: 2, D: 1 };
   const state = { open: 4, limited: 3, suspended: 2, "not-sold": 1, unavailable: 1, unknown: 0 };
-  return rows.filter((row) => row.channel.kind === kind).sort((left, right) =>
+  const scoped = kind ? rows.filter((row) => row.channel.kind === kind) : rows;
+  return scoped.sort((left, right) =>
     grade[right.reliability?.grade] - grade[left.reliability?.grade] ||
     state[right.status] - state[left.status] ||
     (right.limitAmount || 0) - (left.limitAmount || 0)
   )[0] || null;
+}
+
+/** 列表与「最高可用渠道」展示：开放/限额优先于更高等级但已暂停的抓取行（含人工核实代销）。 */
+function bestUsableChannel(rows, kind) {
+  const scoped = kind ? (rows || []).filter((row) => row.channel?.kind === kind) : (rows || []);
+  const usable = scoped.filter(isPurchasableRow);
+  if (usable.length) return bestChannel(usable, kind);
+  return bestChannel(scoped, kind);
 }
 
 function channelCell(row, detailRow, kind = "agency", sameLimit = false) {
@@ -616,8 +637,8 @@ function changeDescription(change) {
 
 function fundTableRow(code, rows, fee) {
   const fund = rows[0];
-  const direct = bestChannel(rows, "direct");
-  const agency = bestChannel(rows, "agency");
+  const direct = bestUsableChannel(rows, "direct");
+  const agency = bestUsableChannel(rows, "agency");
   const best = rankPurchasableFunds(rows)[0] || null;
   const status = aggregateStatus(rows);
   const bestAmount = best?.status === "open" ? Number.MAX_SAFE_INTEGER : (best?.limitAmount || 0);
@@ -669,8 +690,8 @@ function renderFundHtmlWithoutHoldings(payload, code, baseUrl = siteUrl()) {
   if (!rows.length) return null;
   const fund = rows[0];
   const fee = (payload.fees || []).find((item) => item.fundCode === code);
-  const direct = bestChannel(rows, "direct");
-  const agency = bestChannel(rows, "agency");
+  const direct = bestUsableChannel(rows, "direct");
+  const agency = bestUsableChannel(rows, "agency");
   const indexLabel = fundIndexLabel(fund.index || "nasdaq100");
   const fundStrategy = strategyLabel(fund.strategy);
   const band = feeBand(fee?.annualRate);
@@ -931,4 +952,4 @@ ${onsiteSectionHtml(payload)}
 </script><script>${ONSITE_SCRIPT}</script></body></html>`;
 }
 
-module.exports = { aggregateStatus, amountLabel, analyticsSnippet, channelLabel, classifyWarnings, escapeHtml, feeBand, feeLabel, formatPremium, onsiteSectionHtml, purchaseSummaryHtml, rankPurchasableFunds, reliabilityReasonLabel, renderFundHtml, renderHtml, renderOnsiteFundHtml, statusLabel, strategyLabel, timelineSectionHtml, warningsSummaryHtml };
+module.exports = { aggregateStatus, amountLabel, analyticsSnippet, bestUsableChannel, channelLabel, classifyWarnings, escapeHtml, feeBand, feeLabel, formatPremium, onsiteSectionHtml, purchaseSummaryHtml, rankPurchasableFunds, reliabilityReasonLabel, renderFundHtml, renderHtml, renderOnsiteFundHtml, statusLabel, strategyLabel, timelineSectionHtml, warningsSummaryHtml };

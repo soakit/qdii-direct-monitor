@@ -16,6 +16,15 @@ function snapshot(observedAt, rows, changes = []) {
   return summarizeSnapshot({ observedAt, rows, changes });
 }
 
+test("summary prefers a usable manual agency point over a higher-grade suspended crawl", () => {
+  const summary = snapshot("2026-12-25T14:00:00.000Z", [
+    row({ fundCode: "022523", status: "suspended", limitAmount: null, channel: { kind: "agency", access: "eastmoney", name: "天天基金" }, reliability: { grade: "B" } }),
+    row({ fundCode: "022523", status: "limited", limitAmount: 100, channel: { kind: "agency", access: "broker", name: "京东金融" }, reliability: { grade: "C" } })
+  ]);
+  assert.equal(summary.funds["022523"].agency.limitAmount, 100);
+  assert.equal(summary.funds["022523"].agency.grade, "C");
+});
+
 test("summary keeps only trusted, freshly observed rows and prefers the stronger channel", () => {
   const summary = snapshot("2026-12-10T01:00:00.000Z", [
     row({ limitAmount: 1000, channel: { kind: "direct", access: "web" } }),
