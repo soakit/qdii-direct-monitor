@@ -169,6 +169,28 @@ test("ChinaAMC 015299 direct-platform suspension notice suspends the direct entr
   }
 });
 
+test("JPMorgan parses the 2026-12-18 batch notice with split agency and direct rules", async () => {
+  const jpmorgan = require("../src/adapters/jpmorgan");
+  const bytes = fs.readFileSync(path.join(__dirname, "fixtures/jpmorgan-20261218-batch-rules.pdf"));
+  const observedAt = "2026-12-25T00:00:00Z";
+  const pdfUrl = "https://www.cifm.com/aboutus/xxpl/202612/P020261217515747058414.pdf";
+  const rowsA = await jpmorgan.parseResource({ bytes, contentType: "application/pdf", finalUrl: pdfUrl },
+    { code: "017641", name: "摩根标普500指数（QDII）人民币A", manager: "摩根基金", index: "sp500", currency: "CNY", shareClass: "A" },
+    { kind: "notice", channel: { kind: "direct", access: "all" } }, observedAt);
+  const directA = rowsA.find((row) => row.channel.kind === "direct");
+  const agencyA = rowsA.find((row) => row.channel.kind === "agency");
+  assert.equal(directA.status, "suspended");
+  assert.equal(directA.limitAmount, null);
+  assert.equal(directA.effectiveDate, "2026-12-18");
+  assert.equal(agencyA.status, "limited");
+  assert.equal(agencyA.limitAmount, 1);
+  const rowsC = await jpmorgan.parseResource({ bytes, contentType: "application/pdf", finalUrl: pdfUrl },
+    { code: "019305", name: "摩根标普500指数（QDII）人民币C", manager: "摩根基金", index: "sp500", currency: "CNY", shareClass: "C" },
+    { kind: "notice", channel: { kind: "direct", access: "all" } }, observedAt);
+  assert.equal(rowsC.find((row) => row.channel.kind === "direct").status, "suspended");
+  assert.equal(rowsC.find((row) => row.channel.kind === "agency").status, "suspended");
+});
+
 test("JPMorgan applies the 2026-07-24 S&P 500 limit to both RMB share classes", async () => {
   const jpmorgan = require("../src/adapters/jpmorgan");
   const bytes = fs.readFileSync(path.join(__dirname, "fixtures/jpmorgan-20260724-sp500-limit.pdf"));
@@ -192,6 +214,11 @@ test("JPMorgan keeps fund families apart when one search page lists several of t
   ].join("");
   assert.equal(jpmorgan.pickLatestNotice(html).url, "https://www.cifm.com/fund/019172/announce/202607/A.pdf");
   assert.equal(jpmorgan.pickLatestNotice(html, undefined, "摩根标普500").url, "https://www.cifm.com/fund/017641/announce/202607/B.pdf");
+  const batch = [
+    '<div><a href="https://www.cifm.com/aboutus/xxpl/202612/P020261217515747058414.pdf"><p class="title">摩根基金管理（中国）有限公司关于旗下部分基金调整申购、定期定额投资及转换转入业务限制规则的公告</p></a><p class="category">类别: 基金公告：2026-12-18</p></div>',
+    '<div><a href="https://www.cifm.com/fund/017641/announce/202607/B.pdf"><p class="title">摩根标普500指数型发起式证券投资基金(QDII)调整大额申购业务限制金额的公告</p></a><p class="category">类别: 基金公告：2026-07-20</p></div>'
+  ].join("");
+  assert.equal(jpmorgan.pickLatestNotice(batch, undefined, "摩根标普500").url, "https://www.cifm.com/aboutus/xxpl/202612/P020261217515747058414.pdf");
 });
 
 test("Tianhong 007721 keeps the September suspension for the S&P 500 FOF", async () => {

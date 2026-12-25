@@ -1,6 +1,6 @@
 "use strict";
 const { createAdapter } = require("./base");
-const { htmlToText, resourceToHtml } = require("../parser");
+const { htmlToText, normalizeExtractedText, parseEffectiveDate, resourceToHtml, resourceToText } = require("../parser");
 const { recordTimelineHealth } = require("../notice-events");
 
 const SEARCH_URL = "https://www.cifm.com/web/search?channelid=207436";
@@ -23,7 +23,8 @@ function pickLatestNotice(html, baseUrl = SEARCH_URL, family = noticeFamily(DEFA
     const category = htmlToText(match[3]);
     const publishedAt = category.match(/(20\d{2})-(\d{2})-(\d{2})/)?.[0] || null;
     if (!publishedAt || /节假日|非交易日/.test(title)) continue;
-    if (!title.includes(family)) continue;
+  // 同一 PDF 会覆盖纳指/标普多只基金；标题不含族名时仍可能出现在族名关键词搜索结果中。
+    if (!title.includes(family) && !/旗下部分基金/.test(title)) continue;
     if (!/(调整|暂停|限制).{0,20}(申购|限额)|(?:申购|限额).{0,20}(调整|暂停|限制)/.test(title)) continue;
     let url;
     try { url = new URL(match[1], baseUrl).toString(); } catch { continue; }
@@ -34,7 +35,65 @@ function pickLatestNotice(html, baseUrl = SEARCH_URL, family = noticeFamily(DEFA
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0] || null;
 }
 
+function parseJpmorganBatchRules(fullText, fund) {
+  const text = normalizeExtractedText(fullText);
+  if (!/适用基金及限制规则|旗下部分基金/.test(text)) return null;
+  const code = String(fund.code);
+  const rowMatch = text.match(new RegExp(`(?:代销机构[:：]限额\\s*[\\d,.]+\\s*元\\s*)?${code}[\\s\\S]*?(?=\\s\\d{6}\\s|二、特别提示|$)`));
+  if (!rowMatch) return null;
+  const segment = rowMatch[0];
+  const rules = [];
+  const agencyLimit = segment.match(/代销机构[:：]\s*限额\s*([\d,.]+)\s*元/);
+  if (agencyLimit) {
+    const amount = Number(agencyLimit[1].replace(/,/g, ""));
+    if (Number.isFinite(amount) && amount > 0) {
+      rules.push({ channel: { kind: "agency", access: "all" }, status: "limited", limitAmount: amount });
+    }
+  }
+  if (/直销机构[:：]\s*暂停申购/.test(segment)) {
+    rules.push({ channel: { kind: "direct", access: "all" }, status: "suspended", limitAmount: null });
+  }
+  if (!agencyLimit && !/直销机构/.test(segment) && /暂停申购/.test(segment)) {
+    rules.push({ channel: { kind: "direct", access: "all" }, status: "suspended", limitAmount: null });
+    rules.push({ channel: { kind: "agency", access: "all" }, status: "suspended", limitAmount: null });
+  } else if (!agencyLimit && !/直销机构/.test(segment) && !/暂停申购/.test(segment)) {
+    const plainLimit = segment.match(/限额\s*([\d,.]+)\s*元/);
+    if (plainLimit) {
+      const amount = Number(plainLimit[1].replace(/,/g, ""));
+      if (Number.isFinite(amount) && amount > 0) {
+        rules.push({ channel: { kind: "direct", access: "all" }, status: "limited", limitAmount: amount });
+      }
+    }
+  }
+  if (!rules.length) return null;
+  const effectiveDate = parseEffectiveDate(text) || null;
+  return rules.map((rule) => ({
+    fundCode: fund.code, fundName: fund.name, manager: fund.manager, index: fund.index || "nasdaq100", strategy: fund.strategy || "unknown",
+    currency: fund.currency || "CNY", shareClass: fund.shareClass || "", channel: rule.channel, status: rule.status, limitAmount: rule.limitAmount,
+    accountBasis: "single-fund-account-daily-cumulative", observedAt: null, effectiveDate,
+    salesUrl: null, source: null, reliability: null, notes: []
+  }));
+}
+
 const adapter = createAdapter({ id: "jpmorgan", manager: "摩根基金", allowedHosts: ["cifm.com"], defaultSource: (f) => `https://www.cifm.com/fund/${f.code}/` });
+const parseResourceBase = adapter.parseResource.bind(adapter);
+adapter.parseResource = async function parseResource(resource, fund, source, observedAt) {
+  const fullText = await resourceToText(resource);
+  const batch = parseJpmorganBatchRules(fullText, fund);
+  if (batch) {
+    return batch.map((row) => ({
+      ...row,
+      observedAt,
+      salesUrl: this.salesUrl(fund),
+      source: { url: resource.finalUrl, kind: source.kind || "notice", adapter: this.id },
+      reliability: { grade: "B", reason: "official batch limit notice lists this share class and channel scope explicitly; logged-in purchase was not tested" },
+      notes: row.status === "suspended" && row.channel.kind === "direct"
+        ? ["Direct subscription is suspended per the official notice; agency rows are listed separately when applicable."]
+        : []
+    }));
+  }
+  return parseResourceBase(resource, fund, source, observedAt);
+};
 adapter.collect = async function collect(fund, context) {
   const keyword = noticeKeyword(fund);
   const family = noticeFamily(keyword);
@@ -61,3 +120,4 @@ adapter.collect = async function collect(fund, context) {
 
 module.exports = adapter;
 module.exports.pickLatestNotice = pickLatestNotice;
+module.exports.parseJpmorganBatchRules = parseJpmorganBatchRules;
