@@ -9,20 +9,16 @@ function normalizeSiteUrl(value: string): string {
   return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
 }
 
-function defaultSiteUrl(): string {
-  const repo = String(process.env.GITHUB_REPOSITORY || "").trim();
-  if (!repo.includes("/")) return LEGACY_SITE_URL;
-  const [owner, name] = repo.split("/");
-  return `https://${owner.toLowerCase()}.github.io/${name}/`;
-}
-
 function siteUrl(): string {
-  return normalizeSiteUrl(process.env.SITE_URL || "") || defaultSiteUrl();
+  return normalizeSiteUrl(process.env.SITE_URL || "") || LEGACY_SITE_URL;
 }
 
 function repositoryUrl(): string {
   const repo = String(process.env.GITHUB_REPOSITORY || "").trim();
-  return repo.includes("/") ? `https://github.com/${repo}` : LEGACY_REPOSITORY_URL;
+  if (normalizeSiteUrl(process.env.SITE_URL || "") && repo.includes("/")) {
+    return `https://github.com/${repo}`;
+  }
+  return LEGACY_REPOSITORY_URL;
 }
 
 module.exports = { siteUrl, repositoryUrl, LEGACY_SITE_URL, LEGACY_REPOSITORY_URL };
