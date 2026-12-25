@@ -1,4 +1,6 @@
 "use strict";
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const huaan = require("../src/adapters/huaan");
@@ -662,6 +664,35 @@ test("Dacheng discovers the latest official subscription notice list", () => {
   const candidates = dacheng.discoverNoticeCandidates(payload, "https://www.dcfund.com.cn");
   assert.equal(candidates[0].url, "https://www.dcfund.com.cn/limit.pdf");
   assert.equal(candidates[0].publishedAt, "2026-06-03");
+});
+
+test("Tianhong maps fundStatus 4 without pause marquee to limited", () => {
+  const parsed = tianhong.parseFundStatus({
+    payload: { fundInfo: { fundCode: "022523", fundStatus: "4" }, marquees: [] }
+  }, { code: "022523", currency: "CNY" });
+  assert.equal(parsed.status, "limited");
+  assert.equal(parsed.amount, null);
+});
+
+test("Tianhong 022523 supplements limit amount from pinned notice PDF", async () => {
+  const api = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/tianhong-022523-fundinfo.json"), "utf8"));
+  const noticeText = "天弘标普500发起式证券投资基金恢复申购公告 恢复申购日 2026年9月2日 下属分级基金的交易代码 007721 007722 022523 该分级基金是否恢复申购业务 是 是 是 自2026年9月2日起恢复办理本基金的申购并于同日起限制大额申购业务即暂停本基金单个基金份额单笔金额100元以上不含100元的申购申请且单个基金账户单日累计申购单个基金份额的金额不得超过100元不含100元";
+  const context = {
+    observedAt: "2026-12-25T00:00:00Z", warnings: [], timeoutMs: 10,
+    fetchResource: async (url) => {
+      if (String(url).includes("viewFund/022523")) return { bytes: Buffer.from(JSON.stringify(api)), contentType: "application/json", finalUrl: url };
+      return { bytes: Buffer.from(`<html><body>${noticeText}</body></html>`, "utf8"), contentType: "text/html", finalUrl: url };
+    }
+  };
+  const rows = await tianhong.collect({
+    code: "022523", name: "天弘标普500发起（QDII-FOF）D", manager: "天弘基金", index: "sp500", currency: "CNY", shareClass: "D",
+    statusNoticeUrl: "http://cdn-thweb.tianhongjijin.com.cn/fundnotice/dfca051dd3c690d265ddd3380bc5be5b",
+    officialSources: [{ url: "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/022523", kind: "current-status" }]
+  }, context);
+  assert.equal(rows[0].status, "limited");
+  assert.equal(rows[0].limitAmount, 100);
+  assert.equal(rows[0].reliability.grade, "B");
+  assert.equal(rows[0].source.kind, "notice");
 });
 
 test("Tianhong reads suspension from the current official fund status API", () => {
