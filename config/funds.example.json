@@ -390,14 +390,14 @@
           "channel": { "kind": "agency", "access": "broker", "name": "京东金融" },
           "status": "limited", "limitAmount": 100, "currency": "CNY",
           "sourceUrl": "https://www.thfund.com.cn/fundinfo/022523",
-          "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2026-01-31T16:00:00.000+08:00",
+          "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2027-01-31T16:00:00.000+08:00",
           "notes": ["平台页面显示可申购、单日累计上限 100 元；未做登录下单核验。"]
         },
         {
           "channel": { "kind": "agency", "access": "alipay", "name": "理财通" },
           "status": "limited", "limitAmount": 100, "currency": "CNY",
           "sourceUrl": "https://www.thfund.com.cn/fundinfo/022523",
-          "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2026-01-31T16:00:00.000+08:00",
+          "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2027-01-31T16:00:00.000+08:00",
           "notes": ["平台页面显示可申购、单日累计上限 100 元；未做登录下单核验。"]
         }
       ]
