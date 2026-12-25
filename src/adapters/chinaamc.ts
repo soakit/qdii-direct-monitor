@@ -3,6 +3,19 @@ const { createAdapter } = require("./base");
 const { extractPdfLinks, htmlToText, normalizeExtractedText, parseAmount: parseGenericAmount, resourceToHtml } = require("../parser");
 const { readEventCache, updateNoticeTimeline } = require("../notice-events");
 
+let noticeFetchChain = Promise.resolve();
+
+function noticeFetchOptions(context, allowedHosts) {
+  return { allowedHosts, timeoutMs: Math.max(context.timeoutMs || 35000, 50000), retries: 3 };
+}
+
+function fetchNoticeResource(context, adapter, url) {
+  const options = noticeFetchOptions(context, adapter.allowedHosts);
+  const task = noticeFetchChain.then(() => context.fetchResource(url, options), () => context.fetchResource(url, options));
+  noticeFetchChain = task.catch(() => {});
+  return task;
+}
+
 function noticeListUrl(fund) {
   return `https://fund.chinaamc.com/product/publishGgList.do?fundcode=${fund.code}`;
 }
@@ -51,21 +64,26 @@ const collectBase = adapter.collect.bind(adapter);
 
 adapter.collect = async function collect(fund, context) {
   const safeFund = { ...fund, officialSources: fund.officialSources?.map((source) => ({ ...source, followLinks: false })) };
+  const resilientContext = {
+    ...context,
+    fetchResource: (url, options = {}) => context.fetchResource(url, { allowedHosts: this.allowedHosts, ...noticeFetchOptions(context, this.allowedHosts), ...options,
+      allowedHosts: options.allowedHosts || this.allowedHosts })
+  };
   // The notice index can contain older suspension titles. For S&P 500 shares,
   // use only a fully parsed latest notice; an index title is not a current status.
-  const rows = fund.index === "sp500" ? [] : await collectBase(safeFund, context);
+  const rows = fund.index === "sp500" ? [] : await collectBase(safeFund, resilientContext);
   try {
     const listUrl = noticeListUrl(fund);
-    const index = await context.fetchResource(listUrl, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+    const index = await fetchNoticeResource(context, this, listUrl);
     const html = new TextDecoder("utf-8").decode(index.bytes);
     const candidates = discoverNoticeCandidates(html, listUrl);
     const timeline = await updateNoticeTimeline({ adapter: this, fund, context, candidates, fetchCandidate: async (candidate) => {
-      const article = await context.fetchResource(candidate.url, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+      const article = await fetchNoticeResource(context, this, candidate.url);
       const pdfUrl = extractPdfLinks(resourceToHtml(article), article.finalUrl)[0];
       if (!pdfUrl) return article;
       candidate.pageUrl ||= candidate.url;
       candidate.url = pdfUrl;
-      return context.fetchResource(pdfUrl, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+      return fetchNoticeResource(context, this, pdfUrl);
     } });
     if (timeline) rows.push(timeline);
   } catch (error) {

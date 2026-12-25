@@ -46,7 +46,13 @@ test("collector emits a B-grade report-period snapshot", async () => {
   assert.equal(result.reliability.grade, "B");
   assert.equal(result.asOf, "2026-06-30");
   assert.equal(result.items[0].code, "NVDA");
-  assert.match(result.source.url, /^https:\/\/danjuanapp\.com\//);
+  assert.match(result.source.url, /^https:\/\/danjuanfunds\.com\//);
+});
+
+test("accepts holdings payloads without result_code and uses source_mark", () => {
+  const parsed = parseHoldingsPayload({ data: { source_mark: "2026-09-30", stock_list: [{ name: "英伟达", code: "NVDA", percent: 7, xq_symbol: "NVDA" }] } });
+  assert.equal(parsed.asOf, "2026-09-30");
+  assert.equal(parsed.items.length, 1);
 });
 
 test("collector uses only the declared credential-free HTTPS holdings endpoint", async () => {

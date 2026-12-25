@@ -76,6 +76,10 @@ function parseDirectAmount(text, fund) {
 
 const NOTICE_PAGE_LIMIT = 3;
 
+function noticeFetchOptions(context, allowedHosts) {
+  return { allowedHosts, timeoutMs: Math.max(context.timeoutMs || 35000, 45000), retries: 3 };
+}
+
 function listUrlForPage(url, page) {
   if (page === 1) return url;
   return /([?&])page=\d+/.test(url)
@@ -91,7 +95,7 @@ async function loadNoticeCandidates(adapter, fund, context) {
   for (let page = 1; page <= NOTICE_PAGE_LIMIT; page += 1) {
     let list;
     try {
-      list = await context.fetchResource(listUrlForPage(base, page), { allowedHosts: adapter.allowedHosts, timeoutMs: context.timeoutMs });
+      list = await context.fetchResource(listUrlForPage(base, page), noticeFetchOptions(context, adapter.allowedHosts));
     } catch (error) {
       if (page === 1) throw error;
       context.warnings.push(`${fund.code} ccb notice page ${page}: ${error.message}`);
@@ -114,12 +118,12 @@ adapter.collect = async function collect(fund, context) {
     const candidates = await loadNoticeCandidates(this, fund, context);
     if (!candidates.length) throw new Error("no applicable official limit notice found");
     const timeline = await updateNoticeTimeline({ adapter: this, fund, context, candidates, fetchCandidate: async (candidate) => {
-      const article = await context.fetchResource(candidate.url, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+      const article = await context.fetchResource(candidate.url, noticeFetchOptions(context, this.allowedHosts));
       const documentUrl = extractDocumentUrl(resourceToHtml(article), article.finalUrl);
       if (!documentUrl) throw new Error("official notice has no supported attachment");
       candidate.pageUrl ||= candidate.url;
       candidate.url = documentUrl;
-      return context.fetchResource(documentUrl, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+      return context.fetchResource(documentUrl, noticeFetchOptions(context, this.allowedHosts));
     } });
     return timeline ? [timeline] : [this.unknownRow(fund, context.observedAt, listUrl)];
   } catch (error) {

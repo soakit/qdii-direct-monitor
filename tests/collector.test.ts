@@ -153,7 +153,7 @@ test("first-seen D-grade fee and holdings records remain explicit unknowns", () 
 
 test("collector runs with injected sources and no persistence", async () => {
   const config = { notifications: {}, portfolioMappings: { "040046": { portfolioCode: "华安纳指ETF", sourceCode: "159632", exposure: "look-through" } }, funds: [{ code: "040046", name: "华安纳指", manager: "华安基金", adapter: "huaan", currency: "CNY", officialSources: [{ url: "https://www.huaan.com.cn/x", kind: "product" }], agency: { eastmoney: false } }] };
-  const fetchResource = async (url) => ({ bytes: Buffer.from(url.includes("jjfl_") ? "管理费率 0.60% 托管费率 0.20% 销售服务费率 0.00%" : url.includes("danjuanapp.com") ? JSON.stringify({ result_code: 0, data: { source: "2026-06-30", stock_list: [{ name: "英伟达", code: "NVDA", percent: 7 }] } }) : "040046 单日单账户限额直销100元 限额申购"), contentType: url.includes("danjuanapp.com") ? "application/json" : "text/html", finalUrl: url });
+  const fetchResource = async (url) => ({ bytes: Buffer.from(url.includes("jjfl_") ? "管理费率 0.60% 托管费率 0.20% 销售服务费率 0.00%" : /danjuan(app|funds)\.com/.test(url) ? JSON.stringify({ result_code: 0, data: { source: "2026-06-30", stock_list: [{ name: "英伟达", code: "NVDA", percent: 7 }] } }) : "040046 单日单账户限额直销100元 限额申购"), contentType: /danjuan(app|funds)\.com/.test(url) ? "application/json" : "text/html", finalUrl: url });
   const result = await run(config, { observedAt: "2026-08-29T00:00:00Z", fetchResource, save: false, baseDir: path.join(os.tmpdir(), `qdii-test-${process.pid}`) });
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].limitAmount, 100);

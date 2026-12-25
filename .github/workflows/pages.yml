@@ -49,6 +49,12 @@ jobs:
           restore-keys: |
             qdii-monitor-data-${{ runner.os }}-
 
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v6
+        with:
+          enablement: true
+
       - name: Install and test
         run: |
           npm ci
@@ -56,6 +62,7 @@ jobs:
 
       - name: Fetch current limits and build site
         env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
           UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
           UMAMI_SCRIPT_URL: ${{ vars.UMAMI_SCRIPT_URL }}
           QDII_WEBHOOK_URL: ${{ secrets.QDII_WEBHOOK_URL }}
@@ -73,9 +80,6 @@ jobs:
         with:
           path: data
           key: qdii-monitor-data-${{ runner.os }}-${{ github.run_id }}
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v5

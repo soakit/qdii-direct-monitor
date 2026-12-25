@@ -4,8 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { renderFundHtml, renderOnsiteFundHtml } = require("./report");
 const { buildTimelines, summarizeSnapshot } = require("./timeline");
+const { siteUrl } = require("./site-url");
 
-const SITE_URL = "https://tanghuaizhe.github.io/qdii-direct-monitor/";
+const SITE_URL = siteUrl();
 // History files are full snapshots (several hundred KB each). Read the newest slice and keep
 // only the condensed per-fund points, so a 30-day timeline costs a few MB instead of hundreds.
 const HISTORY_FILES = 150;

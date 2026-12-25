@@ -1,5 +1,8 @@
 "use strict";
 
+const dns = require("node:dns");
+if (typeof dns.setDefaultResultOrder === "function") dns.setDefaultResultOrder("ipv4first");
+
 const MAX_BYTES = 8 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 35000;
 const NO_RETRY_CODES = new Set([
@@ -22,7 +25,7 @@ function isTransientFetchError(error) {
   const code = error.cause?.code || error.code;
   if (code && NO_RETRY_CODES.has(code)) return false;
   if (error.name === "TypeError" && /fetch failed/i.test(message)) return true;
-  return ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "EPIPE", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(code);
+  return ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "EPIPE", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(code);
 }
 
 function describeFetchError(error, timeoutMs) {
@@ -68,7 +71,7 @@ async function fetchResource(url, options: any = {}) {
   }
   if (!hostAllowed(target.hostname, options.allowedHosts || [])) throw new Error(`source host is not allowed: ${target.hostname}`);
   if (!['GET', 'POST'].includes(options.method || "GET")) throw new Error("source request method must be GET or POST");
-  const retries = Number.isInteger(options.retries) ? options.retries : 1;
+  const retries = Number.isInteger(options.retries) ? options.retries : 2;
   const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt += 1) {

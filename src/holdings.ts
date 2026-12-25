@@ -9,8 +9,10 @@ function marketLabel(item) {
 
 function parseHoldingsPayload(value) {
   const payload = typeof value === "string" ? JSON.parse(value) : value;
-  const data = payload?.result_code === 0 ? payload.data : null;
-  if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(String(data.source || "")) || !Array.isArray(data.stock_list)) return null;
+  const code = payload?.result_code;
+  const data = payload?.data && (code === 0 || code === "0" || code == null) ? payload.data : null;
+  const asOf = [data?.source, data?.source_mark].find((item) => /^\d{4}-\d{2}-\d{2}$/.test(String(item || "")));
+  if (!data || !asOf || !Array.isArray(data.stock_list)) return null;
   const items = data.stock_list.slice(0, 10).map((item, index) => ({
     rank: index + 1,
     code: String(item.code || "").trim(),
@@ -19,13 +21,18 @@ function parseHoldingsPayload(value) {
     weight: Number(item.percent)
   }));
   if (!items.length || items.some((item) => !item.code || !item.name || !Number.isFinite(item.weight) || item.weight < 0 || item.weight > 100)) return null;
-  return { asOf: data.source, items };
+  return { asOf, items };
 }
 
 async function collectHoldings(plan, context) {
-  const url = `https://danjuanapp.com/djapi/fundx/base/fund/record/asset/percent?fund_code=${encodeURIComponent(plan.sourceCode)}`;
+  const path = `/djapi/fundx/base/fund/record/asset/percent?fund_code=${encodeURIComponent(plan.sourceCode)}`;
+  const url = `https://danjuanfunds.com${path}`;
   try {
-    const resource = await context.fetchResource(url, { allowedHosts: ["danjuanapp.com", "danjuanfunds.com"], timeoutMs: context.timeoutMs });
+    const resource = await context.fetchResource(url, {
+      allowedHosts: ["danjuanapp.com", "danjuanfunds.com"],
+      timeoutMs: Math.max(context.timeoutMs || 35000, 45000),
+      retries: 3
+    });
     const parsed = parseHoldingsPayload(new TextDecoder("utf-8").decode(resource.bytes));
     if (!parsed) throw new Error("holdings payload was not safely parsed");
     return {

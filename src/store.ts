@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { renderHtml } = require("./report");
+const { siteUrl } = require("./site-url");
 
 function readJson(filePath, fallback = null) {
   try { return JSON.parse(fs.readFileSync(filePath, "utf8")); } catch { return fallback; }
@@ -32,7 +33,7 @@ function writeWarningLog(outputDir, payload) {
 
 function saveRun(outputDir, payload, historyLimit = 180) {
   writeAtomic(path.join(outputDir, "latest.json"), payload);
-  writeTextAtomic(path.join(outputDir, "latest.html"), renderHtml(payload));
+  writeTextAtomic(path.join(outputDir, "latest.html"), renderHtml(payload, siteUrl()));
   writeWarningLog(outputDir, payload);
   writeAtomic(path.join(outputDir, "state.json"), payload.snapshot);
   const historyDir = path.join(outputDir, "history");

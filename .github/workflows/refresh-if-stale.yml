@@ -24,6 +24,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      PAGES_URL: ${{ vars.PAGES_URL }}
     steps:
       - name: Check out the staleness rule
         uses: actions/checkout@v7
@@ -38,7 +40,8 @@ jobs:
           WORKFLOW: pages.yml
         run: |
           set -euo pipefail
-          url="https://tanghuaizhe.github.io/qdii-direct-monitor/latest.json?t=$(date +%s)"
+          base="${PAGES_URL:-https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/}"
+          url="${base%/}/latest.json?t=$(date +%s)"
           body="$(curl -fsS --max-time 30 "$url" || true)"
           published="$(printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",(c)=>s+=c);process.stdin.on("end",()=>{try{const d=JSON.parse(s);process.stdout.write(String(d.observedAt||""))}catch{process.stdout.write("")}})')"
           decision="$(node scripts/stale-check.mjs --published "$published" --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)")"

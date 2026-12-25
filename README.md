@@ -1,6 +1,8 @@
 # QDII Direct Monitor
 
-[公开看板](https://tanghuaizhe.github.io/qdii-direct-monitor/) · [更新状态](https://github.com/TangHuaiZhe/qdii-direct-monitor/actions/workflows/pages.yml)
+[公开看板](https://soakit.github.io/qdii-direct-monitor/) · [更新状态](https://github.com/soakit/qdii-direct-monitor/actions/workflows/pages.yml)
+
+首次 fork/转移仓库后，请在 **Settings → Pages** 将 Source 设为 **GitHub Actions**（工作流已带 `enablement: true`，会自动开通）。公开链接与 canonical 由部署时的 `SITE_URL` / `GITHUB_REPOSITORY` 决定。
 
 监控国内纳斯达克 100、标普 500 及相关 QDII 基金的场外申购状态、额度、费率与持仓，同时监控场内 ETF/LOF 的折溢价。直销信息优先，代销信息用于补充；每条结果均保留对应基金份额、销售入口、证据来源和可靠性等级。
 
