@@ -399,6 +399,13 @@
           "sourceUrl": "https://www.thfund.com.cn/fundinfo/022523",
           "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2027-01-31T16:00:00.000+08:00",
           "notes": ["平台页面显示可申购、单日累计上限 100 元；未做登录下单核验。"]
+        },
+        {
+          "channel": { "kind": "agency", "access": "broker", "name": "雪球基金" },
+          "status": "limited", "limitAmount": 100, "currency": "CNY",
+          "sourceUrl": "https://danjuanfunds.com/funding/022523",
+          "verifiedAt": "2026-12-25T22:45:00.000+08:00", "expiresAt": "2027-01-31T16:00:00.000+08:00",
+          "notes": ["公开页展示「立即购买/定投」；限额以代销渠道规则为准，未登录核验具体上限。"]
         }
       ]
     },
