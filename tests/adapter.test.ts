@@ -728,11 +728,36 @@ test("JPMorgan picks the latest official subscription-limit notice instead of a 
   assert.equal(notice.publishedAt, "2026-07-24");
 });
 
+test("JPMorgan prefers the fund-page batch notice when site search is stale", async () => {
+  const searchHtml = '<div><a href="https://www.cifm.com/fund/017641/announce/202607/P020260724555676027312.pdf"><p class="title">摩根标普500指数型发起式证券投资基金(QDII)调整大额申购业务限制金额的公告</p></a><p class="category">类别: 基金公告：2026-07-24</p></div>';
+  const fundPageHtml = '<a href="../../aboutus/xxpl/202612/P020261217515747058414.pdf"><span>摩根基金管理（中国）有限公司关于旗下部分基金调整申购、定期定额投资及转换转入业务限制规则的公告</span></a>';
+  const batchPdf = fs.readFileSync(path.join(__dirname, "fixtures/jpmorgan-20261218-batch-rules.pdf"));
+  const context = { observedAt: "2026-12-25T00:00:00Z", warnings: [], timeoutMs: 10,
+    fetchResource: async (url) => {
+      if (url.includes("/web/search")) return { bytes: Buffer.from(searchHtml), contentType: "text/html", finalUrl: url };
+      if (url.includes("/fund/017641")) return { bytes: Buffer.from(fundPageHtml), contentType: "text/html", finalUrl: "https://www.cifm.com/fund/017641/" };
+      return { bytes: batchPdf, contentType: "application/pdf", finalUrl: url };
+    } };
+  const rows = await jpmorgan.collect({
+    code: "017641", name: "摩根标普500指数（QDII）人民币A", manager: "摩根基金", index: "sp500", currency: "CNY", shareClass: "A",
+    noticeKeyword: "摩根标普500 申购",
+    officialSources: [{ url: "https://www.cifm.com/fund/017641/", kind: "product", channel: { kind: "direct", access: "all" } }]
+  }, context);
+  const direct = rows.find((row) => row.channel.kind === "direct");
+  assert.match(direct.source.url, /P020261217515747058414/);
+  assert.equal(direct.status, "suspended");
+  assert.equal(rows.find((row) => row.channel.kind === "agency").limitAmount, 1);
+});
+
 test("JPMorgan reads the latest all-channel notice for both RMB shares", async () => {
   const searchHtml = '<div><a href="https://www.cifm.com/fund/019172/announce/202607/t20260724.html"><p class="title">摩根纳斯达克100指数型发起式证券投资基金(QDII)调整大额申购、定期定额投资及转换转入业务限制金额的公告</p></a><p class="category">类别: 基金公告：2026-07-24</p></div>';
   const noticeHtml = "019172 019173 019174 019175 限制申购金额（单位：人民币元） 10.00 暂停大额申购";
   const context = { observedAt: "2026-10-31T00:00:00Z", warnings: [], timeoutMs: 10,
-    fetchResource: async (url) => ({ bytes: Buffer.from(url.includes("/web/search") ? searchHtml : noticeHtml), contentType: "text/html", finalUrl: url }) };
+    fetchResource: async (url) => {
+      if (url.includes("/web/search")) return { bytes: Buffer.from(searchHtml), contentType: "text/html", finalUrl: url };
+      if (/\/fund\/\d{6}\/$/.test(url)) return { bytes: Buffer.from("<html></html>"), contentType: "text/html", finalUrl: url };
+      return { bytes: Buffer.from(noticeHtml), contentType: "text/html", finalUrl: url };
+    } };
   for (const [code, shareClass] of [["019172", "A"], ["019173", "C"]]) {
     const rows = await jpmorgan.collect({ code, name: `摩根纳斯达克100指数（QDII）人民币${shareClass}`, manager: "摩根基金", currency: "CNY", shareClass,
       officialSources: [{ url: "https://www.cifm.com/fund/019172/announce/202607/P020260724.pdf", kind: "notice", channel: { kind: "direct", access: "all" } }] }, context);

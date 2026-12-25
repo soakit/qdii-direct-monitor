@@ -688,10 +688,18 @@ function renderFundHtmlWithoutHoldings(payload, code, baseUrl = siteUrl()) {
       : sameAsSales ? "" : safeSourceLink(row.source, "证据", row.channel.kind === "direct");
     return `<tr><td>${escapeHtml(row.channel.kind === "direct" ? "直销" : "代销")}</td><td>${escapeHtml(channelLabel(row.channel))}</td><td>${escapeHtml(channelStatusLabel(row))}${temporaryBadge(row)}${row.carriedForward ? ` <span class="muted">沿用 ${escapeHtml(shortDate(row.observedAt))} 可信值</span>` : ""}</td><td>${escapeHtml(amountLabel(row))}</td><td><span class="grade grade-${escapeHtml(row.reliability?.grade || "D")}">${escapeHtml(row.reliability?.grade || "D")}</span>${evidenceLink}${isDetailSource ? salesDetailLink(row) : ""}</td></tr>`;
   }).join("");
+  const noticeSourcesByUrl = new Map<string, { source: any; effectiveDate: string }>();
+  for (const row of rows) {
+    if (row.reliability?.grade === "D" || row.source?.kind !== "notice" || !row.source?.url) continue;
+    const effectiveDate = String(row.effectiveDate || "");
+    const prior = noticeSourcesByUrl.get(row.source.url);
+    if (!prior || effectiveDate.localeCompare(prior.effectiveDate) > 0) noticeSourcesByUrl.set(row.source.url, { source: row.source, effectiveDate });
+  }
+  const noticeSources = [...noticeSourcesByUrl.values()].sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate)).map((item) => item.source);
   const directSources = [...new Map<string, any>(rows.filter((row) => row.channel.kind === "direct" && row.reliability?.grade !== "D" && row.source?.url).map((row) => [row.source.url, row.source])).values()];
-  const noticePageUrl = directDetail?.source?.pageUrl || directSources.find((source) => source.pageUrl)?.pageUrl || payload.noticePages?.[code] || "";
+  const noticePageUrl = directDetail?.source?.pageUrl || noticeSources.find((source) => source.pageUrl)?.pageUrl || directSources.find((source) => source.pageUrl)?.pageUrl || payload.noticePages?.[code] || "";
   const noticePageLink = noticePageUrl ? safeSourceLink({ url: noticePageUrl, kind: "notice-index" }, "基金公告页", true) : `<span class="muted">未配置</span>`;
-  const latestNoticeLinks = directSources.map((source) => safeSourceLink(source, "最新额度公告", true)).join("");
+  const latestNoticeLinks = (noticeSources.length ? noticeSources : directSources).map((source) => safeSourceLink(source, "最新额度公告", true)).join("");
   const noticeSourcesSection = `<section class="card"><h2>公告与额度来源</h2><div class="source-group"><span class="source-kind">基金公告页</span>${noticePageLink}</div><div class="source-group"><span class="source-kind">最新额度公告/文档</span>${latestNoticeLinks || `<span class="muted">暂无可信公告</span>`}</div></section>`;
   const notSoldNote = rows.some((row) => row.status === "not-sold")
     ? `<p class="muted">「渠道不代售」指该代销平台不销售该份额，不代表基金暂停申购，也不代表直销关闭。</p>`

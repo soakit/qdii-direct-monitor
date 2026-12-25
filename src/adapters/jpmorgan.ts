@@ -35,6 +35,30 @@ function pickLatestNotice(html, baseUrl = SEARCH_URL, family = noticeFamily(DEFA
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0] || null;
 }
 
+function discoverFundPageNotices(html, baseUrl, family) {
+  const results = [];
+  const re = /<a\b[^>]*href=["']([^"']+\.pdf[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const match of String(html || "").matchAll(re)) {
+    const title = htmlToText(match[2]).replace(/\s+/g, " ").trim();
+    if (/节假日|非交易日/.test(title)) continue;
+    if (!title.includes(family) && !/旗下部分基金/.test(title)) continue;
+    if (!/(调整|暂停|限制).{0,30}(申购|限额)|旗下部分基金/.test(title)) continue;
+    let url;
+    try { url = new URL(match[1], baseUrl).toString(); } catch { continue; }
+    if (!/^https:\/\/www\.cifm\.com\//.test(url)) continue;
+    const pathMonth = url.match(/\/(20\d{2})(\d{2})\//);
+    const publishedAt = pathMonth ? `${pathMonth[1]}-${pathMonth[2]}-28` : null;
+    if (!publishedAt) continue;
+    results.push({ url, title, publishedAt });
+  }
+  return results;
+}
+
+function resolveLatestNotice(candidates) {
+  return [...new Map((candidates || []).filter(Boolean).map((item) => [item.url, item])).values()]
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0] || null;
+}
+
 function parseJpmorganBatchRules(fullText, fund) {
   const text = normalizeExtractedText(fullText);
   if (!/适用基金及限制规则|旗下部分基金/.test(text)) return null;
@@ -85,7 +109,7 @@ adapter.parseResource = async function parseResource(resource, fund, source, obs
       ...row,
       observedAt,
       salesUrl: this.salesUrl(fund),
-      source: { url: resource.finalUrl, kind: source.kind || "notice", adapter: this.id },
+      source: { url: resource.finalUrl, pageUrl: source.pageUrl, kind: source.kind || "notice", adapter: this.id },
       reliability: { grade: "B", reason: "official batch limit notice lists this share class and channel scope explicitly; logged-in purchase was not tested" },
       notes: row.status === "suspended" && row.channel.kind === "direct"
         ? ["Direct subscription is suspended per the official notice; agency rows are listed separately when applicable."]
@@ -97,17 +121,25 @@ adapter.parseResource = async function parseResource(resource, fund, source, obs
 adapter.collect = async function collect(fund, context) {
   const keyword = noticeKeyword(fund);
   const family = noticeFamily(keyword);
+  const fundPageUrl = this.defaultSource(fund);
   try {
     const search = await context.fetchResource(SEARCH_URL, {
       allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs,
       method: "POST", body: new URLSearchParams({ searchword: keyword }).toString(),
       headers: { "content-type": "application/x-www-form-urlencoded" }
     });
-    const notice = pickLatestNotice(resourceToHtml(search), search.finalUrl || SEARCH_URL, family);
+    const candidates = [pickLatestNotice(resourceToHtml(search), search.finalUrl || SEARCH_URL, family)];
+    try {
+      const fundPage = await context.fetchResource(fundPageUrl, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+      candidates.push(...discoverFundPageNotices(resourceToHtml(fundPage), fundPage.finalUrl, family));
+    } catch (error) {
+      context.warnings.push(`${fund.code} jpmorgan fund page: ${error.message}`);
+    }
+    const notice = resolveLatestNotice(candidates);
     if (!notice) throw new Error("latest subscription-limit notice not found");
     const resource = await context.fetchResource(notice.url, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
     const rows = await this.parseResource(resource, fund, {
-      kind: "notice", channel: { kind: "direct", access: "all" }
+      kind: "notice", channel: { kind: "direct", access: "all" }, pageUrl: fundPageUrl
     }, context.observedAt);
     const parsed = rows.find((row) => row.status !== "unknown");
     recordTimelineHealth(context, this.id, fund.code, notice.publishedAt, parsed?.effectiveDate || null);
@@ -120,4 +152,6 @@ adapter.collect = async function collect(fund, context) {
 
 module.exports = adapter;
 module.exports.pickLatestNotice = pickLatestNotice;
+module.exports.discoverFundPageNotices = discoverFundPageNotices;
+module.exports.resolveLatestNotice = resolveLatestNotice;
 module.exports.parseJpmorganBatchRules = parseJpmorganBatchRules;
