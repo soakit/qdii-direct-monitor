@@ -19,6 +19,7 @@
   "dependencies": {
     "nodemailer": "^7.0.13",
     "pdfjs-dist": "4.8.69",
+    "undici": "^6.21.1",
     "word-extractor": "^1.0.4"
   },
   "devDependencies": {

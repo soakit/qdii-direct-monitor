@@ -39,17 +39,26 @@ function discoverNoticeCandidates(html, baseUrl) {
   return candidates.slice(0, 12);
 }
 
+function noticeFetchOptions(context, allowedHosts) {
+  return { allowedHosts, timeoutMs: Math.max(context.timeoutMs || 35000, 50000), retries: 3 };
+}
+
 const adapter = createAdapter({ id: "wanjia", manager: "万家基金", allowedHosts: ["wjasset.com"], parseAmount: parseDirectAmount, defaultSource: (f) => `https://www.wjasset.com/products/qdii/${f.code}/news/report/index.html`, detailSource: (f) => `https://www.wjasset.com/products/qdii/${f.code}/index.html` });
 const collectBase = adapter.collect.bind(adapter);
 
 adapter.collect = async function collect(fund, context) {
   const safeFund = { ...fund, officialSources: fund.officialSources?.map((source) => ({ ...source, followLinks: false })) };
-  const rows = await collectBase(safeFund, context);
+  const resilientContext = {
+    ...context,
+    fetchResource: (url, options = {}) => context.fetchResource(url, { allowedHosts: this.allowedHosts, ...noticeFetchOptions(context, this.allowedHosts), ...options,
+      allowedHosts: options.allowedHosts || this.allowedHosts })
+  };
+  const rows = await collectBase(safeFund, resilientContext);
   try {
     const indexUrl = fund.officialSources?.[0]?.url || this.defaultSource(fund);
-    const index = await context.fetchResource(indexUrl, { allowedHosts: this.allowedHosts, timeoutMs: context.timeoutMs });
+    const index = await resilientContext.fetchResource(indexUrl);
     const candidates = discoverNoticeCandidates(resourceToHtml(index), index.finalUrl);
-    const timeline = await updateNoticeTimeline({ adapter: this, fund, context, candidates });
+    const timeline = await updateNoticeTimeline({ adapter: this, fund, context: resilientContext, candidates });
     if (timeline) rows.push(timeline);
   } catch (error) {
     context.warnings.push(`${fund.code} wanjia notices: ${error.message}`);

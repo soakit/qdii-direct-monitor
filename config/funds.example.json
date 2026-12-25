@@ -65,7 +65,7 @@
     "539001": { "portfolioCode": "建信纳指100", "sourceCode": "539001", "exposure": "direct" },
     "012752": { "portfolioCode": "建信纳指100", "sourceCode": "539001", "exposure": "direct" },
     "012751": { "portfolioCode": "建信纳指100", "sourceCode": "012751", "exposure": "direct" },
-    "012753": { "portfolioCode": "建信纳指100", "sourceCode": "012753", "exposure": "direct" },
+    "012753": { "portfolioCode": "建信纳指100", "sourceCode": "012751", "exposure": "direct" },
     "023422": { "portfolioCode": "建信纳指100", "sourceCode": "023422", "exposure": "direct" },
     "019172": { "portfolioCode": "摩根纳指100", "sourceCode": "019172", "exposure": "direct" },
     "019173": { "portfolioCode": "摩根纳指100", "sourceCode": "019172", "exposure": "direct" },

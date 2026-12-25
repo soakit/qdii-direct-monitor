@@ -3,6 +3,18 @@
 const dns = require("node:dns");
 if (typeof dns.setDefaultResultOrder === "function") dns.setDefaultResultOrder("ipv4first");
 
+let ipv4Dispatcher;
+function fetchDispatcher() {
+  if (ipv4Dispatcher !== undefined) return ipv4Dispatcher;
+  try {
+    const { Agent } = require("undici");
+    ipv4Dispatcher = new Agent({ connect: { family: 4, timeout: 60_000 } });
+  } catch {
+    ipv4Dispatcher = null;
+  }
+  return ipv4Dispatcher;
+}
+
 const MAX_BYTES = 8 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 35000;
 const NO_RETRY_CODES = new Set([
@@ -41,11 +53,13 @@ async function fetchOnce(target, options) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs || DEFAULT_TIMEOUT_MS);
   try {
+    const dispatcher = fetchDispatcher();
     const response = await fetch(target, {
       method: options.method || "GET",
       body: options.body,
       redirect: "follow",
       signal: controller.signal,
+      ...(dispatcher ? { dispatcher } : {}),
       headers: { "user-agent": "qdii-direct-monitor/0.1 (+public-data-monitor)", ...(options.headers || {}) }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
