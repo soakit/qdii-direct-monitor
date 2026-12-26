@@ -329,7 +329,30 @@
         { "url": "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/022525", "kind": "current-status", "channel": { "kind": "direct", "access": "all" } },
         { "url": "https://www.thfund.com.cn/fundinfo/022525", "kind": "product", "channel": { "kind": "direct", "access": "web" } }
       ],
-      "agency": { "eastmoney": true }, "manualChannels": []
+      "agency": { "eastmoney": true },
+      "manualChannels": [
+        {
+          "channel": { "kind": "agency", "access": "broker", "name": "京东金融" },
+          "status": "limited", "limitAmount": 100, "currency": "CNY",
+          "sourceUrl": "https://www.thfund.com.cn/fundinfo/022525",
+          "verifiedAt": "2026-11-16T12:00:00.000+08:00", "expiresAt": "2027-02-28T16:00:00.000+08:00",
+          "notes": ["用户京东 App 实查：机构限制单日买入 100 元，可设置定投；未做登录下单核验。"]
+        },
+        {
+          "channel": { "kind": "agency", "access": "alipay", "name": "腾讯理财通（腾安）" },
+          "status": "limited", "limitAmount": 100, "currency": "CNY",
+          "sourceUrl": "https://www.thfund.com.cn/fundinfo/022525",
+          "verifiedAt": "2026-11-23T12:00:00.000+08:00", "expiresAt": "2027-02-28T16:00:00.000+08:00",
+          "notes": ["用户通知：理财通侧开放每日 100 元；与支付宝分列，不计入天天基金等代销合计。"]
+        },
+        {
+          "channel": { "kind": "agency", "access": "alipay", "name": "支付宝" },
+          "status": "limited", "limitAmount": 100, "currency": "CNY",
+          "sourceUrl": "https://www.thfund.com.cn/fundinfo/022525",
+          "verifiedAt": "2026-12-15T12:00:00.000+08:00", "expiresAt": "2027-02-28T16:00:00.000+08:00",
+          "notes": ["用户支付宝 App 实查并经读者反馈：单日限额 100 元，支持日定投；未登录核验。"]
+        }
+      ]
     },
     {
       "code": "050025", "name": "博时标普500ETF联接A（人民币）", "manager": "博时基金", "adapter": "bosera", "index": "sp500", "strategy": "passive", "currency": "CNY", "shareClass": "A",
@@ -403,11 +426,11 @@
           "notes": ["平台页面显示可申购、单日累计上限 100 元；未做登录下单核验。"]
         },
         {
-          "channel": { "kind": "agency", "access": "alipay", "name": "理财通" },
+          "channel": { "kind": "agency", "access": "alipay", "name": "腾讯理财通（腾安）" },
           "status": "limited", "limitAmount": 100, "currency": "CNY",
           "sourceUrl": "https://www.thfund.com.cn/fundinfo/022523",
-          "verifiedAt": "2026-12-25T14:00:00.000+08:00", "expiresAt": "2027-01-31T16:00:00.000+08:00",
-          "notes": ["平台页面显示可申购、单日累计上限 100 元；未做登录下单核验。"]
+          "verifiedAt": "2026-11-20T12:00:00.000+08:00", "expiresAt": "2027-02-28T16:00:00.000+08:00",
+          "notes": ["用户腾讯理财通（腾安）App 实查：应管理人要求单日单户 100 元，可申购及定投；指定渠道单列，天天基金等仍按页面暂停/不代售计。"]
         },
         {
           "channel": { "kind": "agency", "access": "broker", "name": "雪球基金" },
