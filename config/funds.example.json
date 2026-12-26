@@ -75,6 +75,7 @@
     "019442": { "portfolioCode": "万家纳指100", "sourceCode": "019441", "exposure": "direct" },
     "018043": { "portfolioCode": "天弘纳指100", "sourceCode": "018043", "exposure": "direct" },
     "018044": { "portfolioCode": "天弘纳指100", "sourceCode": "018043", "exposure": "direct" },
+    "022525": { "portfolioCode": "天弘纳指100", "sourceCode": "018043", "exposure": "direct" },
     "050025": { "portfolioCode": "博时标普500ETF", "sourceCode": "513500", "exposure": "look-through" },
     "006075": { "portfolioCode": "博时标普500ETF", "sourceCode": "513500", "exposure": "look-through" },
     "018738": { "portfolioCode": "博时标普500ETF", "sourceCode": "513500", "exposure": "look-through" },
@@ -320,6 +321,14 @@
     {
       "code": "018044", "name": "天弘纳斯达克100指数发起（QDII）C", "manager": "天弘基金", "adapter": "tianhong", "strategy": "passive", "currency": "CNY", "shareClass": "C",
       "officialSources": [{ "url": "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/018044", "kind": "current-status", "channel": { "kind": "direct", "access": "all" } }],
+      "agency": { "eastmoney": true }, "manualChannels": []
+    },
+    {
+      "code": "022525", "name": "天弘纳斯达克100指数发起（QDII）D", "manager": "天弘基金", "adapter": "tianhong", "strategy": "passive", "currency": "CNY", "shareClass": "D",
+      "officialSources": [
+        { "url": "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/022525", "kind": "current-status", "channel": { "kind": "direct", "access": "all" } },
+        { "url": "https://www.thfund.com.cn/fundinfo/022525", "kind": "product", "channel": { "kind": "direct", "access": "web" } }
+      ],
       "agency": { "eastmoney": true }, "manualChannels": []
     },
     {

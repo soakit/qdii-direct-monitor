@@ -1,0 +1,13 @@
+{
+  "payload": {
+    "fundInfo": {
+      "fundCode": "022525",
+      "fundName": "天弘纳斯达克100指数(QDII)D",
+      "fundStatus": "4",
+      "fundValidFlag": "0",
+      "fundType": "QDII",
+      "openNormalInvest": 1
+    },
+    "marquees": []
+  }
+}

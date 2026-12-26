@@ -682,6 +682,22 @@ test("Tianhong treats fundValidFlag 0 as direct suspension even when fundStatus 
   assert.equal(parsed.amount, null);
 });
 
+test("Tianhong 022525 direct is suspended when official API marks fundValidFlag 0", async () => {
+  const api = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/tianhong-022525-fundinfo.json"), "utf8"));
+  const context = {
+    observedAt: "2026-12-26T00:00:00Z", warnings: [], timeoutMs: 10,
+    fetchResource: async (url) => ({ bytes: Buffer.from(JSON.stringify(api)), contentType: "application/json", finalUrl: url })
+  };
+  const rows = await tianhong.collect({
+    code: "022525", name: "天弘纳斯达克100指数发起（QDII）D", manager: "天弘基金", strategy: "passive", currency: "CNY", shareClass: "D",
+    officialSources: [{ url: "https://ilcapp.tianhongjijin.com.cn/face2face/th/fundInfo/viewFund/022525", kind: "current-status" }]
+  }, context);
+  assert.equal(rows[0].status, "suspended");
+  assert.equal(rows[0].limitAmount, null);
+  assert.equal(rows[0].reliability.grade, "A");
+  assert.equal(rows[0].salesUrl, "https://www.thfund.com.cn/fundinfo/022525");
+});
+
 test("Tianhong 022523 direct is suspended when official API marks fundValidFlag 0", async () => {
   const api = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/tianhong-022523-fundinfo.json"), "utf8"));
   const noticeText = "天弘标普500发起式证券投资基金恢复申购公告 恢复申购日 2026年9月2日 下属分级基金的交易代码 007721 007722 022523 该分级基金是否恢复申购业务 是 是 是 自2026年9月2日起恢复办理本基金的申购并于同日起限制大额申购业务即暂停本基金单个基金份额单笔金额100元以上不含100元的申购申请且单个基金账户单日累计申购单个基金份额的金额不得超过100元不含100元";
